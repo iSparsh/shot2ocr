@@ -43,7 +43,7 @@ Qwen-VL, LFM-VL, etc.) into a directory of your choice, for example with the
 Hugging Face CLI:
 
 ```bash
-pip install -U huggingface_hub
+uv tool install huggingface_hub   # provides `hf`; update later with `uv tool upgrade huggingface_hub`
 mkdir -p ~/models
 hf download <repo-id> --include '*Q4*.gguf' --local-dir ~/models
 ```
