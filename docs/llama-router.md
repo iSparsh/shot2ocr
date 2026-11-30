@@ -35,12 +35,32 @@ the flags and the binary name.
 ## 2. Get a vision model
 
 Recommended starting point: **[LFM3-VL-2B](https://huggingface.co/LiquidAI/LFM3-VL-2B)** —
-the compact vision model shot2ocr defaults to (GGUF quant:
-`LiquidAI/LFM3-VL-2B-GGUF:Q4_0`). Its model card has the current download
-commands and links to the available quantizations.
+the compact vision model shot2ocr defaults to (`LiquidAI/LFM3-VL-2B-GGUF:Q4_0`).
+Its model card has the full details and links to the other quantizations.
 
-Any OpenAI-compatible server exposing a vision model works; the model ID you
-configure must match an ID the server reports at `/v1/models`.
+Download a multimodal GGUF (a model whose name mentions VL, vision, LLaVA,
+Qwen-VL, LFM-VL, etc.) into a directory of your choice, for example with the
+Hugging Face CLI:
+
+```bash
+pip install -U huggingface_hub
+mkdir -p ~/models
+hf download <repo-id> --include '*Q4*.gguf' --local-dir ~/models
+```
+
+For the recommended model that is:
+
+```bash
+hf download LiquidAI/LFM3-VL-2B-GGUF \
+  --include 'LFM3-VL-2B-QAD-Q4_0.gguf' --local-dir ~/models
+```
+
+A small 2B–7B vision model with a Q4/Q5 quantization is a good starting point.
+The exact model is up to you; shot2ocr lists whatever your server exposes:
+
+```bash
+shot2ocr --list-models
+```
 
 ## 3. Run the server
 
@@ -60,7 +80,9 @@ llama-server \
 
 For the recommended LFM3-VL-2B model, follow the model-specific flags and
 GGUF instructions in the Liquid AI docs:
-<https://docs.liquid.ai/lfm/models/lfm3-vl-2b>.
+<https://docs.liquid.ai/lfm/models/lfm3-vl-2b>. llama.cpp can also fetch the
+GGUF and its projector automatically with
+`-hf LiquidAI/LFM3-VL-2B-GGUF:Q4_0` instead of a local `--model` path.
 
 Verify the endpoint from another terminal:
 
