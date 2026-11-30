@@ -1,5 +1,11 @@
 # shot2ocr
 
+<p align="center">
+  <video src="assets/promo.mp4" poster="assets/promo-poster.png" width="800" controls playsinline></video>
+  <br>
+  <sub><a href="assets/promo.mp4">watch the promo</a></sub>
+</p>
+
 Take a screenshot, transcribe it with a local vision-language model through a
 llama.cpp-compatible router, and put **only the transcribed text** on the
 clipboard. The screenshot is streamed into memory — it is never written to disk.
