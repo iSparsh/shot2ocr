@@ -61,8 +61,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "user_prompt": USER_PROMPT,
 }
 
-# Future config migrations. Each entry is applied only with explicit user
-# consent; the installer never applies them under --yes/-y.
 Migration = dict[str, Any]
 PENDING_MIGRATIONS: list[Migration] = []
 
@@ -79,8 +77,6 @@ class ToolError(Exception):
     """A user-facing error (printed to stderr, no traceback)."""
 
 
-# Colour is for human-facing output only: progress, errors, doctor and docs.
-# The transcribed text on stdout is never coloured, so piping stays exact.
 BOLD, DIM, RED, GREEN, YELLOW, CYAN = "1", "2", "31", "32", "33", "36"
 
 
@@ -106,10 +102,6 @@ def log(message: str, quiet: bool = False) -> None:
     if not quiet:
         print(f"{paint('shot2ocr:', CYAN)} {message}", file=sys.stderr)
 
-
-# --------------------------------------------------------------------------- #
-# Config
-# --------------------------------------------------------------------------- #
 
 def default_config_path() -> Path:
     env = os.environ.get("SHOT2OCR_CONFIG")
@@ -174,10 +166,6 @@ def apply_migrations(path: Path, config: dict[str, Any], migrations: list[Migrat
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     log(f"migrated {path} (backup: {backup})")
 
-
-# --------------------------------------------------------------------------- #
-# Screenshot backends. Order matters: first usable provider wins.
-# --------------------------------------------------------------------------- #
 
 def _run(command: list[str], data: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(command, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -343,10 +331,6 @@ def capture_screenshot(mode: str, extra_args: list[str]) -> bytes:
     )
 
 
-# --------------------------------------------------------------------------- #
-# Router + OCR
-# --------------------------------------------------------------------------- #
-
 def image_data_url(data: bytes) -> str:
     if data.startswith(PNG_MAGIC):
         mime = "image/png"
@@ -457,10 +441,6 @@ def copy_to_clipboard(text: str) -> str:
     raise ToolError("no clipboard tool found (install DMS, wl-clipboard, xclip or xsel)")
 
 
-# --------------------------------------------------------------------------- #
-# Doctor / docs
-# --------------------------------------------------------------------------- #
-
 def doc_url() -> str:
     return os.environ.get("SHOT2OCR_DOC_URL", DEFAULT_DOC_URL)
 
@@ -547,10 +527,6 @@ def show_docs(topic: str, open_browser: bool) -> None:
         except Exception as exc:  # pragma: no cover - depends on desktop
             raise ToolError(f"could not open browser: {exc}") from exc
 
-
-# --------------------------------------------------------------------------- #
-# CLI
-# --------------------------------------------------------------------------- #
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
