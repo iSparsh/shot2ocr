@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shot2ocr installer. Run from a clone (./install.sh) or:
-#   curl -fsSL https://raw.githubusercontent.com/iSparsh/shot2ocr/main/install.sh | bash
+#   curl -fsSL https://github.com/iSparsh/shot2ocr/raw/HEAD/install.sh | bash
 # Nothing is downloaded or installed until you confirm (unless -y / --yes).
 set -euo pipefail
 
