@@ -1,9 +1,11 @@
 # shot2ocr
 
 <p align="center">
-  <video src="assets/promo.mp4" poster="assets/promo-poster.png" width="800" controls playsinline></video>
+  <a href="assets/promo.mp4">
+    <img src="assets/promo-poster.png" width="800" alt="Watch the shot2ocr promo (56s)">
+  </a>
   <br>
-  <sub><a href="assets/promo.mp4">watch the promo</a></sub>
+  <sub><a href="assets/promo.mp4">watch the promo (56s)</a></sub>
 </p>
 
 Take a screenshot, transcribe it with a local vision-language model through a
