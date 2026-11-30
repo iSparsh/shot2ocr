@@ -1,0 +1,11 @@
+[project]
+name = "shot2ocr"
+version = "0.1.0"
+description = "Screenshot to clipboard OCR via local llama-router vision models"
+readme = "README.md"
+requires-python = ">=3.11"
+# No third-party dependencies: everything uses the Python standard library.
+dependencies = []
+
+[tool.uv]
+package = false

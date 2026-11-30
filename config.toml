@@ -1,0 +1,10 @@
+config_version = 1
+base_url = "http://127.0.0.1:9931/v1"
+api_key = ""
+model = "LFM3-VL-2B-QAD-Q4_0"
+screenshot_mode = "region"
+screenshot_args = []
+copy_to_clipboard = true
+temperature = 0.0
+max_tokens = 8192
+timeout_seconds = 300

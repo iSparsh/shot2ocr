@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Development launcher for running shot2ocr straight from a checkout.
+# The installed tool uses ~/.local/bin/shot2ocr instead.
+set -euo pipefail
+project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -z "${SHOT2OCR_CONFIG:-}" ]]; then
+  export SHOT2OCR_CONFIG="${project_dir}/config.toml"
+fi
+exec uv run --python 3.11 "${project_dir}/shot2ocr.py" "$@"
