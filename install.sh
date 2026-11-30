@@ -44,9 +44,18 @@ fail() { printf 'shot2ocr installer: %s\n' "$(paint 31 "$*")" >&2; exit 1; }
 
 confirm() {
   (( YES )) && return 0
-  printf '\n%s [y/N] ' "$(paint '1;33' "$1")"
   local reply=""
-  IFS= read -r reply || true
+  if { exec 3<>/dev/tty; } 2>/dev/null; then
+    printf '\n%s [y/N] ' "$(paint '1;33' "$1")" >&3
+    IFS= read -r reply <&3 || true
+    exec 3<&-
+  elif [[ -t 0 ]]; then
+    printf '\n%s [y/N] ' "$(paint '1;33' "$1")"
+    IFS= read -r reply || true
+  else
+    printf 'shot2ocr installer: no terminal to confirm on; re-run with -y to accept.\n' >&2
+    exit 1
+  fi
   [[ "$reply" =~ ^[Yy] ]] || { note "Aborted."; exit 1; }
 }
 
