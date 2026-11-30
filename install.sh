@@ -17,8 +17,6 @@ CONFIG_FILE="${CONFIG_DIR}/config.toml"
 BIN_DIR="${SHOT2OCR_BIN_DIR:-$HOME/.local/bin}"
 WRAPPER="${BIN_DIR}/shot2ocr"
 
-# The docs file is informational and intentionally not checksummed, so a
-# stale copy on a CDN cannot block installation of the tool itself.
 ASSETS=(install.sh shot2ocr.py config.toml docs/llama-router.md SHA256SUMS)
 
 YES=0
@@ -215,7 +213,7 @@ do_install() {
   header "shot2ocr installer"
   say "Source: $(paint 36 "${RAW}/") (ref: ${REF})"
   header "This will:"
-  say "  - download and verify (except the docs file):"
+  say "  - download and verify:"
   local asset
   for asset in "${ASSETS[@]}"; do say "      ${asset}"; done
   say "  - install files in ${DATA_DIR}"
