@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # shot2ocr installer. Run from a clone (./install.sh) or:
-#   curl -fsSL https://raw.githubusercontent.com/iSparsh/shot2ocr/main/install.sh | bash
+#   curl -fsSL https://github.com/iSparsh/shot2ocr/releases/latest/download/install.sh | bash
 # Nothing is downloaded or installed until you confirm (unless -y / --yes).
 set -euo pipefail
 
 REPO="iSparsh/shot2ocr"
-REF="${SHOT2OCR_REF:-main}"
-RAW="${SHOT2OCR_RAW_URL:-https://raw.githubusercontent.com/${REPO}/${REF}}"
-PAGE="https://github.com/${REPO}/blob/${REF}"
-DOC_URL="${SHOT2OCR_DOC_URL:-${PAGE}/docs/llama-router.md}"
-INSTALL_URL="${RAW}/install.sh"
+VERSION="${SHOT2OCR_VERSION:-latest}"
+if [[ "$VERSION" == "latest" ]]; then
+  RAW="${SHOT2OCR_RAW_URL:-https://github.com/${REPO}/releases/latest/download}"
+else
+  RAW="${SHOT2OCR_RAW_URL:-https://github.com/${REPO}/releases/download/${VERSION}}"
+fi
+DOC_URL="${SHOT2OCR_DOC_URL:-https://github.com/${REPO}/blob/main/docs/llama-router.md}"
+UPDATE_URL="${SHOT2OCR_UPDATE_URL:-https://github.com/${REPO}/releases/latest/download/install.sh}"
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shot2ocr"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/shot2ocr"
@@ -17,7 +20,8 @@ CONFIG_FILE="${CONFIG_DIR}/config.toml"
 BIN_DIR="${SHOT2OCR_BIN_DIR:-$HOME/.local/bin}"
 WRAPPER="${BIN_DIR}/shot2ocr"
 
-ASSETS=(install.sh shot2ocr.py config.toml docs/llama-router.md SHA256SUMS)
+ASSETS=(install.sh shot2ocr.py config.toml)
+DOC_ASSET="llama-router.md"
 
 YES=0
 MODE=install
@@ -77,7 +81,7 @@ Usage: install.sh [options]
   -h, --help      Show this help.
 
 Environment:
-  SHOT2OCR_REF        Pin downloads to a tag/commit (default: main).
+  SHOT2OCR_VERSION    Pin to a release tag, e.g. v0.1.0 (default: latest).
   XDG_DATA_HOME       Data directory base (default: ~/.local/share).
   XDG_CONFIG_HOME     Config directory base (default: ~/.config).
   SHOT2OCR_BIN_DIR    Wrapper directory (default: ~/.local/bin).
@@ -171,7 +175,7 @@ do_uninstall() {
 write_wrapper() {
   local qdata qurl
   printf -v qdata '%q' "$DATA_DIR"
-  printf -v qurl '%q' "$INSTALL_URL"
+  printf -v qurl '%q' "$UPDATE_URL"
   cat > "$WRAPPER" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -217,11 +221,11 @@ do_install() {
   trap 'rm -rf "${INSTALL_TMP:-}"' EXIT
 
   header "shot2ocr installer"
-  say "Source: $(paint 36 "${RAW}/") (ref: ${REF})"
+  say "Source: $(paint 36 "${RAW}/") (version: ${VERSION})"
   header "This will:"
   say "  - download and verify:"
   local asset
-  for asset in "${ASSETS[@]}"; do say "      ${asset}"; done
+  for asset in "${ASSETS[@]}" "${DOC_ASSET}" SHA256SUMS; do say "      ${asset}"; done
   say "  - install files in ${DATA_DIR}"
   say "  - create ${WRAPPER}"
   if [[ ! -f "$CONFIG_FILE" ]]; then
@@ -236,9 +240,11 @@ do_install() {
   confirm "Proceed with the download and install?"
 
   for asset in "${ASSETS[@]}"; do
-    mkdir -p "${INSTALL_TMP}/$(dirname "$asset")"
     fetch "${RAW}/${asset}" "${INSTALL_TMP}/${asset}"
   done
+  fetch "${RAW}/SHA256SUMS" "${INSTALL_TMP}/SHA256SUMS"
+  mkdir -p "${INSTALL_TMP}/docs"
+  fetch "${RAW}/${DOC_ASSET}" "${INSTALL_TMP}/docs/${DOC_ASSET}"
   ( cd "${INSTALL_TMP}" && sha256sum -c SHA256SUMS ) || fail "checksum verification failed; nothing was installed"
 
   if ! command -v uv >/dev/null 2>&1; then

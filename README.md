@@ -8,7 +8,7 @@ Prose is copied as plain text; math is transcribed as LaTeX.
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/iSparsh/shot2ocr/main/install.sh | bash
+curl -fsSL https://github.com/iSparsh/shot2ocr/releases/latest/download/install.sh | bash
 ```
 
 The installer asks before downloading or installing anything. Use `-y` for
