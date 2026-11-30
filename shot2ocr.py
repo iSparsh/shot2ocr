@@ -79,9 +79,32 @@ class ToolError(Exception):
     """A user-facing error (printed to stderr, no traceback)."""
 
 
+# Colour is for human-facing output only: progress, errors, doctor and docs.
+# The transcribed text on stdout is never coloured, so piping stays exact.
+BOLD, DIM, RED, GREEN, YELLOW, CYAN = "1", "2", "31", "32", "33", "36"
+
+
+def use_color(stream: Any) -> bool:
+    if os.environ.get("NO_COLOR") is not None or os.environ.get("TERM") == "dumb":
+        return False
+    if os.environ.get("FORCE_COLOR"):
+        return True
+    return bool(getattr(stream, "isatty", lambda: False)())
+
+
+def paint(text: str, code: str, stream: Any = None) -> str:
+    stream = stream if stream is not None else sys.stderr
+    return f"\033[{code}m{text}\033[0m" if use_color(stream) else text
+
+
+def cprint(text: str, code: str | None = None, stream: Any = None) -> None:
+    stream = stream if stream is not None else sys.stdout
+    print(paint(text, code, stream) if code else text, file=stream)
+
+
 def log(message: str, quiet: bool = False) -> None:
     if not quiet:
-        print(f"shot2ocr: {message}", file=sys.stderr)
+        print(f"{paint('shot2ocr:', CYAN)} {message}", file=sys.stderr)
 
 
 # --------------------------------------------------------------------------- #
@@ -455,62 +478,72 @@ def router_status(config: dict[str, Any]) -> tuple[str, list[str], str]:
 
 
 def doctor(config_path: Path, config: dict[str, Any]) -> None:
-    print("shot2ocr doctor")
-    print(f"  config: {config_path} {'[found]' if config_path.is_file() else '[missing - defaults in use]'}")
-    print(f"  config version: {config.get('config_version', 0)} (tool expects {CONFIG_VERSION})")
+    out = sys.stdout
+    cprint("shot2ocr doctor", BOLD, out)
+    found = "[found]" if config_path.is_file() else "[missing - defaults in use]"
+    cprint(f"  config: {config_path} {paint(found, GREEN if config_path.is_file() else YELLOW, out)}", None, out)
+    cprint(f"  config version: {config.get('config_version', 0)} (tool expects {CONFIG_VERSION})", None, out)
     for migration in pending_migrations(config):
-        print(f"  config migration pending: {migration['summary']}")
+        cprint(f"  config migration pending: {migration['summary']}", YELLOW, out)
 
-    print("\nScreenshot backends:")
+    cprint("", None, out)
+    cprint("Screenshot backends:", BOLD + ";" + CYAN, out)
     for provider in PROVIDERS:
         present = available(provider)
         modes = "all modes" if not provider["modes"] else ", ".join(sorted(provider["modes"]))
         note = f" ({provider['transport']} transport)" if provider["transport"] == "clipboard" else ""
-        print(f"  {'-' if present else 'x'} {provider['name']:<18} {modes}{note}")
+        mark = paint("OK", GREEN, out) if present else paint("--", RED, out)
+        cprint(f"  [{mark}] {provider['name']:<18} {modes}{note}", None, out)
     if not any(available(p) for p in PROVIDERS):
-        print("  !! No screenshot backend found. Install dms, grim+slurp, or another tool above.")
+        cprint("  !! No screenshot backend found. Install dms, grim+slurp, or another tool above.", RED, out)
 
-    print("\nClipboard tools (for the transcription text):")
+    cprint("", None, out)
+    cprint("Clipboard tools (for the transcription text):", BOLD + ";" + CYAN, out)
     for command in ("dms clipboard copy", "wl-copy", "xclip", "xsel"):
         name = command.split()[0]
-        print(f"  {'-' if shutil.which(name) else 'x'} {command}")
+        mark = paint("OK", GREEN, out) if shutil.which(name) else paint("--", RED, out)
+        cprint(f"  [{mark}] {command}", None, out)
     if not any(shutil.which(c) for c in ("dms", "wl-copy", "xclip", "xsel")):
-        print("  !! No clipboard writer. Text will be printed to stdout instead.")
+        cprint("  !! No clipboard writer. Text will be printed to stdout instead.", YELLOW, out)
 
-    print("\nllama-router:")
+    cprint("", None, out)
+    cprint("llama-router:", BOLD + ";" + CYAN, out)
     state, models, url = router_status(config)
-    print(f"  endpoint {url}: {state}" + (f" ({len(models)} model(s))" if state == "reachable" else ""))
+    current = paint(state, GREEN if state == "reachable" else RED, out)
+    detail = f" ({len(models)} model(s))" if state == "reachable" else ""
+    cprint(f"  endpoint {url}: {current}{detail}", None, out)
     try:
         result = _run(["systemctl", "--user", "is-active", "llama-router.service"])
         service = result.stdout.decode("utf-8", "replace").strip() or "inactive"
     except FileNotFoundError:
         service = "systemctl unavailable"
-    print(f"  user service llama-router.service: {service}")
-    print(f"  llama binary: {shutil.which('llama') or shutil.which('llama-server') or 'not found'}")
+    cprint(f"  user service llama-router.service: {service}", None, out)
+    cprint(f"  llama binary: {shutil.which('llama') or shutil.which('llama-server') or 'not found'}", None, out)
     if state != "reachable":
-        print("  !! OCR will fail until a llama.cpp-compatible server with a vision model is running.")
-        print(f"  !! Setup guide: {doc_url()}")
-        print(f"  !! Read it locally with: shot2ocr docs llama-router")
+        cprint("  !! OCR will fail until a llama.cpp-compatible server with a vision model is running.", RED, out)
+        cprint(f"  !! Setup guide: {paint(doc_url(), CYAN, out)}", None, out)
+        cprint("  !! Read it locally with: shot2ocr docs llama-router", None, out)
 
-    print("\nProposed keybinding command:")
-    print(f"  {os.environ.get('SHOT2OCR_WRAPPER', 'shot2ocr')}")
+    cprint("", None, out)
+    cprint("Proposed keybinding command:", BOLD + ";" + CYAN, out)
+    cprint(f"  {paint(os.environ.get('SHOT2OCR_WRAPPER', 'shot2ocr'), GREEN, out)}", None, out)
 
 
 def show_docs(topic: str, open_browser: bool) -> None:
     if topic not in DOC_TOPICS:
         raise ToolError(f"unknown doc topic {topic!r}; available: {', '.join(DOC_TOPICS)}")
     url = doc_url()
-    print(f"llama-router setup guide: {url}")
+    out = sys.stdout
+    cprint(f"llama-router setup guide: {paint(url, CYAN, out)}", None, out)
     installed = os.environ.get("SHOT2OCR_DATA_DIR")
     if installed:
         local = Path(installed) / "docs" / f"{topic}.md"
         if local.is_file():
-            print(f"offline copy: {local}")
-            print("To print it: " + f"cat {local}")
+            cprint(f"offline copy: {paint(str(local), DIM, out)}", None, out)
     if open_browser:
         try:
             webbrowser.open(url)
-            print("Opened in your browser (if a browser is available).")
+            cprint("Opened in your browser (if a browser is available).", GREEN, out)
         except Exception as exc:  # pragma: no cover - depends on desktop
             raise ToolError(f"could not open browser: {exc}") from exc
 
@@ -553,7 +586,7 @@ def main() -> int:
         try:
             show_docs(topic, open_browser)
         except ToolError as exc:
-            print(f"shot2ocr: {exc}", file=sys.stderr)
+            print(f"{paint('shot2ocr:', RED)} {exc}", file=sys.stderr)
             return 1
         return 0
     if argv and argv[0] in ("update", "uninstall"):
@@ -569,7 +602,7 @@ def main() -> int:
         config = load_config(args.config)
         migrations = pending_migrations(config)
         if migrations and not args.migration_check and not args.migration_apply:
-            log(migration_notice(migrations))
+            log(paint(migration_notice(migrations), YELLOW))
 
         if args.migration_check:
             if not migrations:
@@ -615,7 +648,7 @@ def main() -> int:
         print(text)
         return 0
     except ToolError as exc:
-        print(f"shot2ocr: {exc}", file=sys.stderr)
+        print(f"{paint('shot2ocr:', RED)} {exc}", file=sys.stderr)
         return 1
 
 

@@ -23,15 +23,33 @@ YES=0
 MODE=install
 MIGRATION_SKIPPED=0
 
+# Colour for human-facing output only. Respect NO_COLOR, dumb terminals and
+# non-interactive pipes; FORCE_COLOR overrides the TTY check.
+if [[ -n "${NO_COLOR:-}" || "${TERM:-}" == "dumb" ]]; then
+  COLOR=0
+elif [[ -n "${FORCE_COLOR:-}" || -t 1 || -t 2 ]]; then
+  COLOR=1
+else
+  COLOR=0
+fi
+
+paint() {
+  local code="$1"; shift
+  if (( COLOR )); then printf '\033[%sm%s\033[0m' "$code" "$*"; else printf '%s' "$*"; fi
+}
+
 say() { printf '%s\n' "$*"; }
-fail() { printf 'shot2ocr installer: %s\n' "$*" >&2; exit 1; }
+header() { printf '%s\n' "$(paint '1;36' "$*")"; }
+note() { printf '%s\n' "$(paint 33 "$*")"; }
+good() { printf '%s\n' "$(paint 32 "$*")"; }
+fail() { printf 'shot2ocr installer: %s\n' "$(paint 31 "$*")" >&2; exit 1; }
 
 confirm() {
   (( YES )) && return 0
-  printf '\n%s [y/N] ' "$1"
+  printf '\n%s [y/N] ' "$(paint '1;33' "$1")"
   local reply=""
   IFS= read -r reply || true
-  [[ "$reply" =~ ^[Yy] ]] || { say "Aborted."; exit 1; }
+  [[ "$reply" =~ ^[Yy] ]] || { note "Aborted."; exit 1; }
 }
 
 fetch() {
@@ -64,36 +82,41 @@ detect_env() {
   if [[ -n "${NIRI_SOCKET:-}" || "$desktop" == *niri* ]]; then
     name="niri"
     command_line="Mod+Ctrl+Print repeat=false hotkey-overlay-title=\"OCR: screenshot to clipboard\" { spawn \"${WRAPPER}\"; }"
+    header "niri detected"
     say "Add to ~/.config/niri/dms/binds.kdl (or your niri config):"
-    say "    ${command_line}"
+    say "    $(paint 32 "${command_line}")"
   elif [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" || "$desktop" == *Hyprland* ]]; then
     name="Hyprland"
+    header "Hyprland detected"
     say "Add to ~/.config/hypr/hyprland.conf:"
-    say "    bind = \$mainMod, Print, exec, ${WRAPPER}"
+    say "    $(paint 32 "bind = \$mainMod, Print, exec, ${WRAPPER}")"
   elif [[ -n "${SWAYSOCK:-}" || -n "${I3SOCK:-}" || "$desktop" == *sway* || "$desktop" == *i3* ]]; then
     name="sway/i3"
+    header "sway/i3 detected"
     say "Add to ~/.config/sway/config (or ~/.i3/config):"
-    say "    bindsym \$mod+Print exec ${WRAPPER}"
+    say "    $(paint 32 "bindsym \$mod+Print exec ${WRAPPER}")"
   elif [[ "$desktop" == *KDE* || "$desktop" == *Plasma* ]]; then
     name="KDE Plasma"
+    header "KDE Plasma detected"
     say "KDE uses Global Shortcuts, not a config file we can safely edit."
     say "Open System Settings -> Keyboard -> Shortcuts -> Add Command / Script,"
     say "set the trigger to your preferred Print combination and the command to:"
-    say "    ${WRAPPER}"
-    say "Alternatively use: kwriteconfig5 --file kglobalshortcutsrc (advanced)."
+    say "    $(paint 32 "${WRAPPER}")"
   elif [[ "$desktop" == *GNOME* ]]; then
     name="GNOME"
+    header "GNOME detected"
     say "GNOME uses its own shortcut settings."
     say "Open Settings -> Keyboard -> Keyboard Shortcuts -> Add Shortcut and set"
     say "the command to:"
-    say "    ${WRAPPER}"
+    say "    $(paint 32 "${WRAPPER}")"
   else
     name="generic / unrecognized"
-    say "No supported global-shortcut provider was detected for '${desktop:-unknown}'."
+    header "Session not recognized"
+    note "No supported global-shortcut provider was detected for '${desktop:-unknown}'."
     say "Bind this command using your compositor's config or a helper such as sxhkd:"
-    say "    ${WRAPPER}"
+    say "    $(paint 32 "${WRAPPER}")"
   fi
-  say "(This installer did not modify any config or shortcut file.)"
+  say "$(paint 2 '(This installer did not modify any config or shortcut file.)')"
 }
 
 router_probe() {
@@ -105,37 +128,37 @@ router_probe() {
   fi
   local endpoint="${base_url%/}/models"
   if command -v curl >/dev/null 2>&1 && curl -fsS --max-time 3 "$endpoint" >/dev/null 2>&1; then
-    say "llama-router endpoint ${endpoint}: reachable"
+    good "llama-router endpoint ${endpoint}: reachable"
   else
-    say "llama-router endpoint ${endpoint}: NOT reachable"
-    say "OCR will not work until a llama.cpp-compatible server with a vision model is running."
-    say "Setup guide: ${DOC_URL}"
+    note "llama-router endpoint ${endpoint}: NOT reachable"
+    note "OCR will not work until a llama.cpp-compatible server with a vision model is running."
+    say "Setup guide: $(paint 36 "${DOC_URL}")"
     say "Read it with: ${WRAPPER} docs llama-router"
   fi
 }
 
 report() {
-  say "shot2ocr install summary"
-  say "  wrapper: ${WRAPPER}"
+  header "shot2ocr install summary"
+  say "  wrapper: $(paint 36 "${WRAPPER}")"
   say "  data:    ${DATA_DIR}"
   say "  config:  ${CONFIG_FILE}"
   say ""
-  say "Detected session: ${XDG_CURRENT_DESKTOP:-unknown} (see below)"
+  say "Detected session: $(paint 1 "${XDG_CURRENT_DESKTOP:-unknown}") (see below)"
   detect_env
   say ""
   router_probe
 }
 
 do_uninstall() {
-  say "shot2ocr uninstall"
+  header "shot2ocr uninstall"
   rm -f "$WRAPPER"
   rm -rf "$DATA_DIR"
-  say "Removed ${WRAPPER} and ${DATA_DIR}"
+  good "Removed ${WRAPPER} and ${DATA_DIR}"
   if [[ -f "$CONFIG_FILE" ]]; then
     say "Kept your config at ${CONFIG_FILE}"
     say "Remove it with: rm -f '${CONFIG_FILE}'"
   fi
-  say "Remember to remove any keybinding you added for shot2ocr."
+  note "Remember to remove any keybinding you added for shot2ocr."
 }
 
 write_wrapper() {
@@ -146,6 +169,13 @@ write_wrapper() {
 #!/usr/bin/env bash
 # Installed shot2ocr launcher. Generated by install.sh; safe to reinstall.
 set -euo pipefail
+err() {
+  if [[ -n "\${FORCE_COLOR:-}" || ( -z "\${NO_COLOR:-}" && -t 2 ) ]]; then
+    printf '\033[31mshot2ocr: %s\033[0m\n' "\$*" >&2
+  else
+    printf 'shot2ocr: %s\n' "\$*" >&2
+  fi
+}
 data_dir=${qdata}
 install_url=${qurl}
 export PATH="\$HOME/.local/bin:\$PATH"
@@ -154,7 +184,7 @@ case "\${1-}" in
   update)
     shift
     tmp="\$(mktemp -d)"; trap 'rm -rf "\$tmp"' EXIT
-    curl -fsSL "\$install_url" -o "\$tmp/install.sh" || { echo "shot2ocr: could not download installer" >&2; exit 1; }
+    curl -fsSL "\$install_url" -o "\$tmp/install.sh" || { err "could not download installer"; exit 1; }
     exec bash "\$tmp/install.sh" --update "\$@"
     ;;
   uninstall)
@@ -175,14 +205,14 @@ EOF
 do_install() {
   command -v curl >/dev/null 2>&1 || fail "curl is required (install curl and retry)"
   command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required (coreutils) to verify downloads"
-  [[ "$(uname -s)" == "Linux" ]] || say "Warning: shot2ocr targets Linux desktop sessions."
+  [[ "$(uname -s)" == "Linux" ]] || note "Warning: shot2ocr targets Linux desktop sessions."
 
   INSTALL_TMP="$(mktemp -d)"
   trap 'rm -rf "${INSTALL_TMP:-}"' EXIT
 
-  say "shot2ocr installer"
-  say "Source: ${RAW}/ (ref: ${REF})"
-  say "This will:"
+  header "shot2ocr installer"
+  say "Source: $(paint 36 "${RAW}/") (ref: ${REF})"
+  header "This will:"
   say "  - download and verify:"
   local asset
   for asset in "${ASSETS[@]}"; do say "      ${asset}"; done
@@ -196,7 +226,7 @@ do_install() {
   if ! command -v uv >/dev/null 2>&1; then
     say "  - install uv via Astral's official installer (https://astral.sh/uv/install.sh)"
   fi
-  say "It will NOT edit your PATH, shell profile or compositor config."
+  say "$(paint 2 'It will NOT edit your PATH, shell profile or compositor config.')"
   confirm "Proceed with the download and install?"
 
   for asset in "${ASSETS[@]}"; do
@@ -206,7 +236,7 @@ do_install() {
   ( cd "${INSTALL_TMP}" && sha256sum -c SHA256SUMS ) || fail "checksum verification failed; nothing was installed"
 
   if ! command -v uv >/dev/null 2>&1; then
-    say "Installing uv..."
+    say "$(paint 36 'Installing uv...')"
     fetch "https://astral.sh/uv/install.sh" "${INSTALL_TMP}/uv-install.sh"
     sh "${INSTALL_TMP}/uv-install.sh" || fail "uv install failed; see https://docs.astral.sh/uv/"
     export PATH="$HOME/.local/bin:$PATH"
@@ -214,15 +244,15 @@ do_install() {
   fi
 
   if [[ -f "$CONFIG_FILE" ]] && uv run --python 3.11 "${INSTALL_TMP}/shot2ocr.py" --config "$CONFIG_FILE" --migration-check >/dev/null 2>&1; then
-    say "Your config has a pending behavior change."
+    note "Your config has a pending behavior change."
     if (( YES )); then
-      say "Skipping config migration (--yes never rewrites user config)."
+      note "Skipping config migration (--yes never rewrites user config)."
       MIGRATION_SKIPPED=1
     elif confirm "Show the proposed change and apply it? A .bak backup will be kept."; then
       uv run --python 3.11 "${INSTALL_TMP}/shot2ocr.py" --config "$CONFIG_FILE" --migration-apply \
         || fail "config migration failed"
     else
-      say "Left your config untouched."
+      note "Left your config untouched."
       MIGRATION_SKIPPED=1
     fi
   fi
@@ -243,22 +273,22 @@ do_install() {
 
   if [[ ! -f "$CONFIG_FILE" ]]; then
     cp "${INSTALL_TMP}/config.toml" "$CONFIG_FILE"
-    say "Created ${CONFIG_FILE}"
+    good "Created ${CONFIG_FILE}"
   fi
 
   write_wrapper
 
   case ":${PATH}:" in
     *":${BIN_DIR}:"*) ;;
-    *) say "NOTE: ${BIN_DIR} is not on PATH. Add it with: export PATH=\"${BIN_DIR}:\$PATH\"" ;;
+    *) note "NOTE: ${BIN_DIR} is not on PATH. Add it with: export PATH=\"${BIN_DIR}:\$PATH\"" ;;
   esac
 
   if (( MIGRATION_SKIPPED )); then
-    say "Config behavior changed: your config was left untouched. Run 'shot2ocr doctor' for details."
+    note "Config behavior changed: your config was left untouched. Run 'shot2ocr doctor' for details."
   fi
 
   say ""
-  say "Installed shot2ocr."
+  good "Installed shot2ocr."
   report
 }
 
