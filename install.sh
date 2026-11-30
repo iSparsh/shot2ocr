@@ -1,27 +1,15 @@
 #!/usr/bin/env bash
 # shot2ocr installer. Run from a clone (./install.sh) or:
-#   curl -fsSL -H 'Accept: application/vnd.github.raw' https://api.github.com/repos/iSparsh/shot2ocr/contents/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/iSparsh/shot2ocr/main/install.sh | bash
 # Nothing is downloaded or installed until you confirm (unless -y / --yes).
 set -euo pipefail
 
 REPO="iSparsh/shot2ocr"
-REF="${SHOT2OCR_REF:-HEAD}"
+REF="${SHOT2OCR_REF:-main}"
+RAW="${SHOT2OCR_RAW_URL:-https://raw.githubusercontent.com/${REPO}/${REF}}"
 PAGE="https://github.com/${REPO}/blob/${REF}"
-INSTALL_API="https://api.github.com/repos/${REPO}/contents/install.sh"
-
-if [[ -n "${SHOT2OCR_RAW_URL:-}" ]]; then
-  RAW="${SHOT2OCR_RAW_URL}"
-elif [[ "$REF" == "HEAD" ]]; then
-  command -v curl >/dev/null 2>&1 || { printf 'shot2ocr installer: curl is required\n' >&2; exit 1; }
-  sha="$(curl -fsSL --retry 2 "https://api.github.com/repos/${REPO}/commits/HEAD" \
-    | sed -n 's/.*"sha": "\([0-9a-f]\{40\}\)".*/\1/p' | head -n 1)"
-  [[ -n "$sha" ]] || { printf 'shot2ocr installer: could not resolve the latest commit\n' >&2; exit 1; }
-  RAW="https://raw.githubusercontent.com/${REPO}/${sha}"
-else
-  RAW="https://raw.githubusercontent.com/${REPO}/${REF}"
-fi
-
 DOC_URL="${SHOT2OCR_DOC_URL:-${PAGE}/docs/llama-router.md}"
+INSTALL_URL="${RAW}/install.sh"
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/shot2ocr"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/shot2ocr"
@@ -174,7 +162,7 @@ do_uninstall() {
 write_wrapper() {
   local qdata qurl
   printf -v qdata '%q' "$DATA_DIR"
-  printf -v qurl '%q' "$INSTALL_API"
+  printf -v qurl '%q' "$INSTALL_URL"
   cat > "$WRAPPER" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -193,7 +181,7 @@ case "\${1-}" in
   update)
     shift
     tmp="\$(mktemp -d)"; trap 'rm -rf "\$tmp"' EXIT
-    curl -fsSL -H 'Accept: application/vnd.github.raw' "\$install_url" -o "\$tmp/install.sh" || { err "could not download installer"; exit 1; }
+    curl -fsSL "\$install_url" -o "\$tmp/install.sh" || { err "could not download installer"; exit 1; }
     exec bash "\$tmp/install.sh" --update "\$@"
     ;;
   uninstall)
